@@ -1,0 +1,23 @@
+# 1. Wi-Fi 비밀번호 및 개인 보안 설정 파일 제외
+secrets.h
+arduino_secrets.h
+
+# 2. 아두이노 빌드 산출물 및 캐시 폴더
+build/
+*.bin
+*.hex
+*.elf
+*.map
+*.eep
+*.lss
+*.sym
+
+# 3. 개발 툴(IDE / 에디터) 임시 파일
+.vscode/
+.pio/
+*.sublime-workspace
+
+# 4. OS 시스템 임시 파일
+.DS_Store
+Thumbs.db
+desktop.ini
