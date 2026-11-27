@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT 로컬 센서망 원격 제어</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 480px; margin: 20px auto; padding: 0 16px; background: #f4f6f8; }
+    .card { background: #fff; border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    h2 { margin-top: 0; font-size: 1.2rem; }
+    input { width: 100%; box-sizing: border-box; padding: 10px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; }
+    button { width: 100%; padding: 12px; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 6px; }
+    .btn-connect { background: #2563eb; color: #fff; }
+    .btn-on { background: #16a34a; color: #fff; width: 48%; }
+    .btn-off { background: #dc2626; color: #fff; width: 48%; float: right; }
+    .status-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.85rem; background: #e5e7eb; }
+    .active { background: #fef08a; color: #854d0e; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>1. 브로커 및 토픽 연결</h2>
+    <input type="text" id="topicPrefix" placeholder="토픽 접두사 입력 (예: ict2403/my_unique_id)">
+    <button class="btn-connect" onclick="connectBroker()">서버 연결</button>
+    <p>연결 상태: <strong id="connStatus">미연결</strong></p>
+  </div>
+
+  <div class="card">
+    <h2>2. 로컬 센서 모니터링</h2>
+    <p>스위치 상태: <span id="swStatus" class="status-badge">대기 중</span></p>
+    <p>적외선 센서: <span id="irStatus" class="status-badge">대기 중</span></p>
+  </div>
+
+  <div class="card">
+    <h2>3. 액추에이터 원격 제어</h2>
+    <p><strong>LED 제어</strong></p>
+    <button class="btn-on" onclick="sendCmd('led', 'ON')">LED 켜기</button>
+    <button class="btn-off" onclick="sendCmd('led', 'OFF')">LED 끄기</button>
+    <div style="clear:both; height:12px;"></div>
+    
+    <p><strong>스피커 제어</strong></p>
+    <button class="btn-on" onclick="sendCmd('speaker', 'ON')">스피커 켜기</button>
+    <button class="btn-off" onclick="sendCmd('speaker', 'OFF')">스피커 끄기</button>
+    <div style="clear:both;"></div>
+  </div>
+
+  <script>
+    let client = null;
+    let prefix = "";
+
+    // 이전 입력값 자동 복원 (브라우저 로컬 스토리지)
+    window.onload = () => {
+      const saved = localStorage.getItem("iot_topic_prefix");
+      if (saved) document.getElementById("topicPrefix").value = saved;
+    };
+
+    function connectBroker() {
+      prefix = document.getElementById("topicPrefix").value.trim();
+      if (!prefix) return alert("secrets.h에 설정한 TOPIC_PREFIX를 입력하세요.");
+
+      localStorage.setItem("iot_topic_prefix", prefix);
+      document.getElementById("connStatus").innerText = "연결 중...";
+
+      // HTTPS 환경(GitHub Pages)을 위한 WSS(8884 포트) 접속
+      client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
+
+      client.on("connect", () => {
+        document.getElementById("connStatus").innerText = "연결됨 (온라인)";
+        client.subscribe(`${prefix}/status/sensor`);
+      });
+
+      client.on("message", (topic, message) => {
+        if (topic === `${prefix}/status/sensor`) {
+          const data = JSON.parse(message.toString());
+          updateBadge("swStatus", data.switch === 1, "눌림 (ON)", "해제 (OFF)");
+          updateBadge("irStatus", data.ir === 1, "물체 감지됨", "미감지");
+        }
+      });
+
+      client.on("error", (err) => {
+        document.getElementById("connStatus").innerText = "연결 오류";
+        console.error(err);
+      });
+    }
+
+    function sendCmd(device, state) {
+      if (!client || !client.connected) return alert("먼저 서버에 연결하세요.");
+      client.publish(`${prefix}/cmd/${device}`, state);
+    }
+
+    function updateBadge(id, isActive, activeText, inactiveText) {
+      const el = document.getElementById(id);
+      el.innerText = isActive ? activeText : inactiveText;
+      el.className = isActive ? "status-badge active" : "status-badge";
+    }
+  </script>
+</body>
+</html>
