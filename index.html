@@ -16,6 +16,7 @@
     .btn-off { background: #dc2626; color: #fff; width: 48%; float: right; }
     .status-badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 0.85rem; background: #e5e7eb; }
     .active { background: #fef08a; color: #854d0e; font-weight: bold; }
+    .spacer { clear: both; height: 14px; }
   </style>
 </head>
 <body>
@@ -29,18 +30,23 @@
 
   <div class="card">
     <h2>2. 로컬 센서 모니터링</h2>
-    <p>스위치 상태: <span id="swStatus" class="status-badge">대기 중</span></p>
-    <p>적외선 센서: <span id="irStatus" class="status-badge">대기 중</span></p>
+    <p>스위치 (D5) 상태: <span id="swStatus" class="status-badge">대기 중</span></p>
   </div>
 
   <div class="card">
     <h2>3. 액추에이터 원격 제어</h2>
-    <p><strong>LED 제어</strong></p>
-    <button class="btn-on" onclick="sendCmd('led', 'ON')">LED 켜기</button>
-    <button class="btn-off" onclick="sendCmd('led', 'OFF')">LED 끄기</button>
-    <div style="clear:both; height:12px;"></div>
     
-    <p><strong>스피커 제어</strong></p>
+    <p><strong>적색 LED (D7)</strong></p>
+    <button class="btn-on" onclick="sendCmd('led/red', 'ON')">적색 LED 켜기</button>
+    <button class="btn-off" onclick="sendCmd('led/red', 'OFF')">적색 LED 끄기</button>
+    <div class="spacer"></div>
+
+    <p><strong>황색 LED (D8)</strong></p>
+    <button class="btn-on" onclick="sendCmd('led/yellow', 'ON')">황색 LED 켜기</button>
+    <button class="btn-off" onclick="sendCmd('led/yellow', 'OFF')">황색 LED 끄기</button>
+    <div class="spacer"></div>
+    
+    <p><strong>스피커 (D10)</strong></p>
     <button class="btn-on" onclick="sendCmd('speaker', 'ON')">스피커 켜기</button>
     <button class="btn-off" onclick="sendCmd('speaker', 'OFF')">스피커 끄기</button>
     <div style="clear:both;"></div>
@@ -50,7 +56,6 @@
     let client = null;
     let prefix = "";
 
-    // 이전 입력값 자동 복원 (브라우저 로컬 스토리지)
     window.onload = () => {
       const saved = localStorage.getItem("iot_topic_prefix");
       if (saved) document.getElementById("topicPrefix").value = saved;
@@ -63,7 +68,6 @@
       localStorage.setItem("iot_topic_prefix", prefix);
       document.getElementById("connStatus").innerText = "연결 중...";
 
-      // HTTPS 환경(GitHub Pages)을 위한 WSS(8884 포트) 접속
       client = mqtt.connect("wss://broker.hivemq.com:8884/mqtt");
 
       client.on("connect", () => {
@@ -75,7 +79,6 @@
         if (topic === `${prefix}/status/sensor`) {
           const data = JSON.parse(message.toString());
           updateBadge("swStatus", data.switch === 1, "눌림 (ON)", "해제 (OFF)");
-          updateBadge("irStatus", data.ir === 1, "물체 감지됨", "미감지");
         }
       });
 
@@ -85,9 +88,9 @@
       });
     }
 
-    function sendCmd(device, state) {
+    function sendCmd(target, state) {
       if (!client || !client.connected) return alert("먼저 서버에 연결하세요.");
-      client.publish(`${prefix}/cmd/${device}`, state);
+      client.publish(`${prefix}/cmd/${target}`, state);
     }
 
     function updateBadge(id, isActive, activeText, inactiveText) {
